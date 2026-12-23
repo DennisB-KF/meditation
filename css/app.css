@@ -1,0 +1,456 @@
+:root {
+  --ground: #1c2821;
+  --ink: 240 236 224;
+  --sage: 178 198 170;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  --dial: min(78vw, 44vh, 348px);
+  --row: 54px;
+  --light: 115% 62% at 50% 41%;   /* the glow sits behind the dial */
+
+  --settle: cubic-bezier(.22, .8, .24, 1);
+  --spring: cubic-bezier(.3, 1.5, .5, 1);
+  --slow: 1.4s;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  height: 100%;
+  background: var(--ground);
+  color: rgb(var(--ink));
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* In a Home Screen app 100% can stop short of the home indicator; 100vh never does. */
+@media (display-mode: standalone) { html, body { height: 100vh; } }
+
+button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+p { margin: 0; }
+
+:focus { outline: none; }
+:focus-visible { outline: 2px solid rgb(var(--sage) / .8); outline-offset: 6px; }
+
+
+/* Ground ------------------------------------------------------------------ */
+
+.backdrop,
+.backdrop::before,
+.backdrop::after { position: absolute; inset: 0; }
+
+.backdrop {
+  background:
+    radial-gradient(var(--light), #30443a 0%, rgb(41 58 49 / .72) 38%, rgb(28 40 33 / 0) 100%),
+    linear-gradient(180deg, #1c2821 0%, #1b2720 55%, #131c17 100%);
+}
+
+/* A fine grain dithers the gradient, which would otherwise band on OLED. */
+.backdrop::before {
+  content: "";
+  background: url("../icons/grain.png") 0 0 / 128px 128px;
+}
+
+/* The room dims while meditating. */
+.backdrop::after {
+  content: "";
+  background: #0b110e;
+  opacity: 0;
+  transition: opacity 2.4s ease;
+}
+.backdrop:has(+ [data-phase="running"])::after { opacity: .34; }
+
+
+/* Layout ------------------------------------------------------------------ */
+
+.app {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1.45fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  justify-items: center;
+  padding:
+    calc(var(--safe-top) + 8px)
+    calc(var(--safe-right) + 20px)
+    calc(max(var(--safe-bottom), 12px) + 12px)
+    calc(var(--safe-left) + 20px);
+  animation: arrive 1s var(--settle) both;
+}
+
+@keyframes arrive { from { opacity: 0; } }
+
+.dial   { grid-row: 2; }
+.action, .touch { grid-area: 4 / 1; }
+.streak { grid-row: 6; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --dial: min(76vh, 40vw, 320px); --light: 74% 108% at 29% 48%; }
+  .app {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    padding-block: calc(var(--safe-top) + 12px) calc(var(--safe-bottom) + 12px);
+  }
+  .dial   { grid-area: 1 / 1 / 4 / 2; }
+  .action, .touch { grid-area: 2 / 2; }
+  .streak { grid-area: 3 / 2; align-self: start; margin-top: 34px; }
+}
+
+
+/* Dial -------------------------------------------------------------------- */
+
+.dial {
+  position: relative;
+  width: var(--dial);
+  height: var(--dial);
+}
+
+.halo, .ring, .orbit, .time, .picker { position: absolute; inset: 0; }
+
+.ring {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: translateZ(0);
+}
+
+.ring circle { fill: none; }
+
+.ring-track {
+  stroke: rgb(var(--ink) / .13);
+  stroke-width: 1.5;
+}
+
+.ring-arc {
+  stroke: rgb(var(--sage));
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  visibility: hidden;
+}
+
+.ring-full {
+  stroke: rgb(var(--sage));
+  stroke-width: 2.5;
+  opacity: 0;
+  transition: opacity 1.1s ease;
+}
+[data-phase="complete"] .ring-full { opacity: 1; transition-duration: .5s; }
+
+.orbit {
+  pointer-events: none;
+  will-change: transform;
+}
+
+.dot {
+  position: absolute;
+  left: 50%;
+  top: 2.5%;               /* the ring's radius: (160 - 152) / 320 */
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: #f3efe2;
+  transform: scale(.78);
+  transition: transform var(--slow) var(--settle), opacity .5s ease;
+}
+
+/* The light it casts. */
+.dot::before {
+  content: "";
+  position: absolute;
+  inset: -22px;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    rgb(236 240 220 / .62) 0%,
+    rgb(204 219 194 / .34) 17%,
+    rgb(178 198 170 / .1) 38%,
+    rgb(178 198 170 / .03) 54%,
+    rgb(178 198 170 / 0) 70%);
+  opacity: .34;
+  transition: opacity var(--slow) ease;
+}
+
+[data-phase="running"] .dot,
+[data-phase="complete"] .dot { transform: none; }
+[data-phase="running"] .dot::before { opacity: .9; }
+[data-phase="complete"] .dot::before { opacity: 1; }
+[data-picking] .dot { opacity: .45; }
+
+/* One slow breath of light when the session ends. */
+.halo {
+  inset: -17%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side,
+    rgb(178 198 170 / .05) 0%,
+    rgb(178 198 170 / .07) 58%,
+    rgb(190 208 180 / .22) 72.5%,
+    rgb(178 198 170 / .06) 84%,
+    rgb(178 198 170 / 0) 100%);
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+[data-phase="complete"] .halo {
+  opacity: .55;
+  animation: bloom 5s cubic-bezier(.3, 0, .3, 1);
+}
+@keyframes bloom {
+  0%   { opacity: 0; transform: scale(.94); }
+  34%  { opacity: 1; transform: scale(1.015); }
+  100% { opacity: .55; transform: none; }
+}
+
+
+/* Time -------------------------------------------------------------------- */
+
+.time {
+  inset: 17%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: opacity .32s ease, transform .5s var(--settle);
+}
+
+.digits {
+  display: flex;
+  align-items: center;
+  font-size: calc(var(--dial) * .25);
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -.012em;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-box: trim-both cap alphabetic;
+  transition: transform .5s var(--spring), opacity .3s ease;
+}
+.digits span { display: block; text-box: trim-both cap alphabetic; }
+
+/* Drawn rather than typed, so it always sits at the exact centre of the numerals. */
+.colon {
+  position: relative;
+  width: .27em;
+  height: .72em;
+}
+.colon::before, .colon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: .062em;
+  height: .062em;
+  margin: -.031em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.colon::before { top: 29%; }
+.colon::after  { top: 71%; }
+
+.time.pressed .digits { transform: scale(.965); opacity: .7; transition-duration: .1s; }
+.time:disabled { cursor: default; }
+
+[data-picking] .time { opacity: 0; transform: scale(.94); pointer-events: none; }
+
+
+/* Duration picker --------------------------------------------------------- */
+
+.picker {
+  inset: 9%;
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(1.05);
+  transition: opacity .28s ease, transform .5s var(--settle), visibility 0s .28s;
+}
+[data-picking] .picker {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity .28s ease .06s, transform .5s var(--settle);
+}
+
+.picker-band {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62%;
+  max-width: 180px;
+  height: var(--row);
+  transform: translate(-50%, -50%);
+  border-radius: 16px;
+  background: rgb(var(--ink) / .07);
+}
+
+.wheel {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  cursor: grab;
+  border-radius: 50%;
+  -webkit-mask-image: linear-gradient(transparent 0%, #000 34%, #000 66%, transparent 100%);
+  mask-image: linear-gradient(transparent 0%, #000 34%, #000 66%, transparent 100%);
+}
+.wheel::-webkit-scrollbar { display: none; }
+.wheel::before, .wheel::after {
+  content: "";
+  display: block;
+  height: calc(50% - var(--row) / 2);
+}
+.wheel:focus-visible { outline-offset: -2px; }
+
+.wheel b {
+  display: block;
+  height: var(--row);
+  padding-right: calc(50% + 1px);
+  text-align: right;
+  font-size: 36px;
+  font-weight: 300;
+  line-height: var(--row);
+  font-variant-numeric: tabular-nums lining-nums;
+  scroll-snap-align: center;
+}
+
+.picker-unit {
+  position: absolute;
+  left: calc(50% + 9px);
+  top: calc(50% - var(--row) / 2);
+  font-size: 36px;          /* same strut as the numerals, so the baselines agree */
+  line-height: var(--row);
+  color: rgb(var(--sage));
+  pointer-events: none;
+}
+.picker-unit small { font-size: 18px; font-weight: 500; }
+
+
+/* Action ------------------------------------------------------------------ */
+
+.action, .touch {
+  width: clamp(176px, calc(var(--dial) * .66), 220px);
+  height: 66px;
+  border-radius: 33px;
+}
+
+.touch {
+  z-index: 1;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: .012em;
+  transition: transform .55s var(--spring);
+}
+
+.action::before, .action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transition: opacity .9s ease, filter .3s ease;
+}
+.action::before {
+  background: linear-gradient(180deg, #bccbb4 0%, #a3b69a 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .3),
+    0 14px 34px -12px rgb(6 12 9 / .55);
+}
+.action::after {
+  background: rgb(var(--ink) / .05);
+  box-shadow: inset 0 0 0 1px rgb(var(--ink) / .16);
+  opacity: 0;
+}
+
+.action span {
+  grid-area: 1 / 1;
+  z-index: 1;
+  transition: opacity .5s ease;
+}
+.action-start { color: #17231b; }
+.action-stop  { color: rgb(var(--ink) / .82); opacity: 0; }
+
+[data-phase="running"] .action::before,
+[data-phase="running"] .action-start { opacity: 0; }
+[data-phase="running"] .action::after,
+[data-phase="running"] .action-stop { opacity: 1; }
+
+.action.pressed { transform: scale(.955); transition: transform .12s ease-out; }
+.action.pressed::before { filter: brightness(.93); transition-duration: .9s, .1s; }
+
+
+/* Streak ------------------------------------------------------------------ */
+
+.streak {
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--ink) / .62);
+  transition: opacity 1.6s ease;
+}
+[data-phase="running"] .streak { opacity: .55; }
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+
+/* Preferences ------------------------------------------------------------- */
+
+@media (prefers-contrast: more) {
+  .ring-track { stroke: rgb(var(--ink) / .4); }
+  .streak { color: rgb(var(--ink) / .92); }
+  .digits { font-weight: 300; }
+  .action::after { box-shadow: inset 0 0 0 1.5px rgb(var(--ink) / .6); }
+  [data-phase="running"] .streak { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time, .picker, .digits, .dot, .action { transition-property: opacity, visibility; }
+  .time, .picker, .digits, .action, .action.pressed,
+  .time.pressed .digits, [data-picking] .time { transform: none; }
+  [data-phase="complete"] .halo { animation: none; }
+}
