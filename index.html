@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Meditation</title>
+  <meta name="description" content="A quiet meditation timer.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1c2821">
+  <meta name="color-scheme" content="dark">
+  <meta name="format-detection" content="telephone=no">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Meditation">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+  <!-- Launch images, so opening from the Home Screen never flashes white. -->
+  <!-- splash:start -->
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/launch-640x1136.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/launch-750x1334.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1242x2208.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1125x2436.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/launch-828x1792.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1242x2688.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1260x2736.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/launch-1320x2868.png">
+  <!-- splash:end -->
+
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="modulepreload" href="js/audio.js">
+  <link rel="modulepreload" href="js/device.js">
+  <link rel="modulepreload" href="js/picker.js">
+  <link rel="modulepreload" href="js/ring.js">
+  <link rel="modulepreload" href="js/store.js">
+  <link rel="modulepreload" href="js/streak.js">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <main class="app" id="app" data-phase="idle">
+    <section class="dial">
+      <div class="halo" aria-hidden="true"></div>
+      <svg class="ring" viewBox="0 0 320 320" aria-hidden="true">
+        <circle class="ring-track" cx="160" cy="160" r="152"/>
+        <circle class="ring-arc" id="arc" cx="160" cy="160" r="152" transform="rotate(-90 160 160)"/>
+        <circle class="ring-full" cx="160" cy="160" r="152"/>
+      </svg>
+      <div class="orbit" id="orbit" aria-hidden="true"><i class="dot"></i></div>
+
+      <button class="time" id="time" type="button">
+        <span class="digits" id="digits" aria-hidden="true"><span id="minutes">10</span><i class="colon"></i><span id="seconds">00</span></span>
+      </button>
+
+      <div class="picker" id="picker" inert>
+        <div class="picker-band" aria-hidden="true"></div>
+        <div class="wheel" id="wheel" role="slider" tabindex="0" aria-label="Duration" aria-orientation="vertical"></div>
+        <span class="picker-unit" aria-hidden="true"><small>min</small></span>
+      </div>
+    </section>
+
+    <button class="action" id="action" type="button">
+      <span class="action-start">Start</span>
+      <span class="action-stop" aria-hidden="true">Stop</span>
+    </button>
+    <!-- Safari has no vibration API, but a finger on a native switch gives a haptic tap. This
+         invisible one lies over the button and passes the touch on to it. -->
+    <input class="touch" id="touch" type="checkbox" switch tabindex="-1" aria-hidden="true">
+
+    <p class="streak" id="streak"></p>
+  </main>
+
+  <p class="spoken" id="spoken" role="status"></p>
+</body>
+</html>
